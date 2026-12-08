@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+
+{% block titulo %}Printer Monitor — Histórico{% endblock %}
+
+{% block conteudo %}
+
+<div class="page-header">
+    <div>
+        <h2>Histórico de Impressões</h2>
+        <p>Evolução do contador da impressora</p>
+    </div>
+    <a href="/" class="btn-lex" style="background:var(--border); color:var(--text);">
+        <i class="bi bi-arrow-left"></i> Voltar
+    </a>
+</div>
+
+<div class="row g-3 mb-4">
+
+    <div class="col-md-4">
+        <div class="stat-card">
+            <div>
+                <div class="stat-label">Total de coletas</div>
+                <div class="stat-value">{{ historico|length }}</div>
+            </div>
+            <div class="stat-icon"><i class="bi bi-collection"></i></div>
+        </div>
+    </div>
+
+    <div class="col-md-4">
+        <div class="stat-card">
+            <div>
+                <div class="stat-label">Último contador</div>
+                <div class="stat-value">
+                    {% if historico %}{{ "{:,}".format(historico[0][0]).replace(",", ".") }}{% else %}0{% endif %}
+                </div>
+            </div>
+            <div class="stat-icon"><i class="bi bi-file-earmark-text-fill"></i></div>
+        </div>
+    </div>
+
+    <div class="col-md-4">
+        <div class="stat-card">
+            <div>
+                <div class="stat-label">Última atualização</div>
+                <div class="stat-value" style="font-size:1.1rem;">
+                    {% if historico %}{{ historico[0][1] }}{% else %}--{% endif %}
+                </div>
+            </div>
+            <div class="stat-icon"><i class="bi bi-calendar-event"></i></div>
+        </div>
+    </div>
+
+</div>
+
+<div class="table-card">
+    <div class="table-scroll">
+        <table class="lex-table">
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>Contador</th>
+                    <th>Data</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in historico %}
+                <tr>
+                    <td>{{ loop.index }}</td>
+                    <td><strong>{{ "{:,}".format(item[0]).replace(",", ".") }}</strong></td>
+                    <td>{{ item[1] }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+{% endblock %}

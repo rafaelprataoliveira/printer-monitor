@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{% block titulo %}Printer Monitor{% endblock %}</title>
+
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+
+</head>
+<body>
+
+<div class="app-shell">
+
+    <!-- ==================== SIDEBAR ==================== -->
+    <aside class="sidebar">
+
+        <div class="sidebar-brand">
+            <i class="bi bi-printer-fill"></i>
+            <span>Printer Monitor</span>
+        </div>
+
+        <nav class="sidebar-nav">
+
+            <a href="/" class="nav-item {% if pagina_ativa == 'dashboard' %}active{% endif %}">
+                <i class="bi bi-house-door-fill"></i>
+                <span>Dashboard</span>
+            </a>
+
+            <a href="/impressoras" class="nav-item {% if pagina_ativa == 'impressoras' %}active{% endif %}">
+                <i class="bi bi-printer"></i>
+                <span>Impressoras</span>
+            </a>
+
+            <a href="/consumiveis" class="nav-item {% if pagina_ativa == 'consumiveis' %}active{% endif %}">
+                <i class="bi bi-box-seam"></i>
+                <span>Consumíveis</span>
+            </a>
+
+            <a href="/historico-geral" class="nav-item {% if pagina_ativa == 'historico' %}active{% endif %}">
+                <i class="bi bi-clock-history"></i>
+                <span>Histórico</span>
+            </a>
+
+            <a href="/relatorios" class="nav-item {% if pagina_ativa == 'relatorios' %}active{% endif %}">
+                <i class="bi bi-bar-chart-fill"></i>
+                <span>Relatórios</span>
+            </a>
+
+            <a href="/visao-3d" class="nav-item {% if pagina_ativa == 'visao3d' %}active{% endif %}">
+                <i class="bi bi-badge-3d-fill"></i>
+                <span>Visão 3D</span>
+            </a>
+
+            <div class="sidebar-section-title">Sistema</div>
+
+            <a href="/configuracoes" class="nav-item {% if pagina_ativa == 'configuracoes' %}active{% endif %}">
+                <i class="bi bi-gear-fill"></i>
+                <span>Configurações</span>
+            </a>
+
+            <a href="/conta" class="nav-item {% if pagina_ativa == 'conta' %}active{% endif %}">
+                <i class="bi bi-person-circle"></i>
+                <span>Minha Conta</span>
+            </a>
+
+            <a href="/logout" class="nav-item">
+                <i class="bi bi-box-arrow-right"></i>
+                <span>Sair</span>
+            </a>
+
+        </nav>
+
+    </aside>
+
+    <!-- ==================== CONTEÚDO ==================== -->
+    <div class="main-content">
+
+        <!-- ---------------- NAVBAR ---------------- -->
+        <header class="topbar">
+
+            <div class="topbar-left">
+                <button class="topbar-toggle" id="toggleSidebar" title="Recolher menu">
+                    <i class="bi bi-list"></i>
+                </button>
+            </div>
+
+            <div class="topbar-right">
+
+                <span class="topbar-clock" title="Última atualização geral">
+                    <i class="bi bi-clock-history"></i> {{ ultima_atualizacao }}
+                </span>
+
+                <form method="POST" action="/atualizar_todas" class="form-inline-lex">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn-lex btn-primary-lex" title="Recoletar todas as impressoras">
+                        <i class="bi bi-arrow-repeat"></i> Atualizar Todas
+                    </button>
+                </form>
+
+                <a href="/adicionar" class="btn-lex btn-success-lex" title="Cadastrar nova impressora">
+                    <i class="bi bi-plus-lg"></i> Nova Impressora
+                </a>
+
+                <button class="icon-btn" id="btnSom" title="Bipe quando uma impressora der erro crítico">
+                    <i class="bi bi-volume-up"></i>
+                </button>
+
+                <a class="icon-btn" id="sinoAlertas" href="/relatorios/ocorrencias?periodo=hoje" title="Nenhum erro crítico agora">
+                    <i class="bi bi-bell"></i>
+                    <span class="badge-dot" id="sinoContagem" hidden></span>
+                </a>
+
+                <div class="topbar-user">
+                    <i class="bi bi-person-circle"></i>
+                    <span>{{ usuario_logado or "Administrador" }}</span>
+                </div>
+
+            </div>
+
+        </header>
+
+        <!-- ---------------- CORPO DA PÁGINA ---------------- -->
+        <main class="page-body">
+            {% with mensagens = get_flashed_messages(with_categories=true) %}
+                {% if mensagens %}
+                    {% for categoria, mensagem in mensagens %}
+                        <div class="alert alert-{{categoria}}" style="border-radius:10px;">{{mensagem}}</div>
+                    {% endfor %}
+                {% endif %}
+            {% endwith %}
+
+            {% block conteudo %}{% endblock %}
+        </main>
+
+    </div>
+
+</div>
+
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+<script src="{{ url_for('static', filename='js/alerta_som.js') }}"></script>
+{% block scripts %}{% endblock %}
+
+</body>
+</html>

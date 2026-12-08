@@ -1,0 +1,234 @@
+{% extends "base.html" %}
+
+{% block titulo %}Printer Monitor — Visão 3D{% endblock %}
+
+{% block conteudo %}
+
+<style>
+    .v3d-wrap { --v3d-acento: 125 143 255; --v3d-topo: #0e1640; --v3d-fundo: #070b24; }
+    html[data-theme="light"] .v3d-wrap { --v3d-topo: #eef2f7; --v3d-fundo: #dfe6ee; }
+
+    .v3d-wrap {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 340px;
+        gap: 16px;
+        height: calc(100vh - 150px);
+        min-height: 520px;
+    }
+
+    .v3d-palco {
+        position: relative;
+        border-radius: var(--radius);
+        overflow: hidden;
+        background:
+            radial-gradient(ellipse at 50% 30%, rgb(var(--v3d-acento) / .2), transparent 70%),
+            linear-gradient(180deg, var(--v3d-topo), var(--v3d-fundo));
+        border: 1px solid var(--border);
+        box-shadow: var(--shadow);
+    }
+
+    .v3d-palco canvas { display: block; outline: none; }
+
+    .v3d-dica {
+        position: absolute; left: 14px; bottom: 12px;
+        font-size: .78rem; color: var(--text-muted);
+        background: var(--bg-elevated); border: 1px solid var(--border);
+        padding: 6px 10px; border-radius: 999px; pointer-events: none;
+        opacity: .92;
+    }
+
+    .v3d-carregando {
+        position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+        color: var(--text-muted); font-size: .95rem;
+    }
+
+    .v3d-botoes {
+        position: absolute; right: 12px; top: 12px; display: flex; gap: 6px;
+    }
+
+    .v3d-botoes button {
+        border: 1px solid var(--border); background: var(--bg-elevated); color: var(--text);
+        border-radius: 10px; padding: 7px 11px; font-size: .82rem; cursor: pointer;
+        box-shadow: var(--shadow);
+    }
+
+    .v3d-botoes button:hover { border-color: var(--accent); color: var(--accent); }
+    .v3d-botoes button.ativo { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+    /* rótulos 3D (CSS2DRenderer) */
+    .v3d-rotulo {
+        pointer-events: none;
+        transform: translateY(-6px);
+        text-align: center;
+        font-family: "Segoe UI", system-ui, sans-serif;
+        white-space: nowrap;
+        transition: opacity .2s;
+    }
+
+    .v3d-rotulo .nome {
+        font-size: 11px; font-weight: 700; color: var(--text);
+        background: var(--bg-elevated); border: 1px solid var(--border);
+        padding: 2px 8px; border-radius: 999px; display: inline-block;
+        box-shadow: 0 2px 8px rgba(0,0,0,.15);
+    }
+
+    .v3d-rotulo .pct {
+        display: inline-block; margin-left: 4px; font-size: 11px; font-weight: 800;
+        color: #fff; padding: 2px 7px; border-radius: 999px;
+    }
+
+    .v3d-rotulo .aviso {
+        display: block; width: max-content; margin: 4px auto 0; font-size: 11px; font-weight: 700; color: #fff;
+        padding: 2px 9px; border-radius: 999px; box-shadow: 0 2px 10px rgba(0,0,0,.25);
+        animation: v3d-pisca 1.4s ease-in-out infinite;
+    }
+    @keyframes v3d-pisca { 50% { filter: brightness(1.3); box-shadow: 0 0 14px currentColor; } }
+
+    .v3d-rotulo.apagado { opacity: .35; }
+    .v3d-rotulo.longe .aviso { font-size: 10px; padding: 1px 7px; }
+    .v3d-rotulo.longe .nome { display: none; }
+    .v3d-rotulo.longe .pct { margin-left: 0; font-size: 10px; padding: 1px 6px; }
+
+    /* nome do setor na frente de cada ilha */
+    .v3d-setor {
+        pointer-events: none; white-space: nowrap;
+        display: inline-flex; align-items: center; gap: 7px;
+        font-family: "Segoe UI", system-ui, sans-serif;
+        padding: 4px 6px 4px 11px; border-radius: 8px;
+        background: rgba(8, 13, 45, .82); border: 1px solid rgba(125, 143, 255, .45);
+        box-shadow: 0 4px 14px rgba(0, 0, 0, .35);
+        backdrop-filter: blur(3px);
+    }
+    .v3d-setor b { font-size: 12px; font-weight: 800; letter-spacing: .06em; color: #eef1ff; }
+    .v3d-setor span {
+        font-size: 11px; font-weight: 700; color: #c7cfff; min-width: 18px; text-align: center;
+        padding: 1px 6px; border-radius: 6px; background: rgba(125, 143, 255, .22);
+    }
+    .v3d-wrap.tv .v3d-setor b { font-size: 14px; }
+
+    /* painel lateral */
+    .v3d-painel {
+        background: var(--bg-elevated); border: 1px solid var(--border);
+        border-radius: var(--radius); box-shadow: var(--shadow);
+        overflow-y: auto; padding: 18px;
+    }
+
+    .v3d-painel h3 { margin: 0; font-size: 1.15rem; }
+    .v3d-sub { color: var(--text-muted); font-size: .82rem; margin-top: 3px; }
+
+    .v3d-chip {
+        display: inline-flex; align-items: center; gap: 6px; font-size: .75rem; font-weight: 700;
+        padding: 3px 10px; border-radius: 999px; margin-top: 10px;
+    }
+
+    .v3d-medidor { display: flex; align-items: center; gap: 16px; margin: 18px 0 6px; }
+
+    .v3d-anel { position: relative; width: 112px; height: 112px; flex-shrink: 0; }
+    .v3d-anel svg { transform: rotate(-90deg); }
+    .v3d-anel .valor {
+        position: absolute; inset: 0; display: flex; flex-direction: column;
+        align-items: center; justify-content: center;
+    }
+    .v3d-anel .valor b { font-size: 1.7rem; line-height: 1; }
+    .v3d-anel .valor span { font-size: .7rem; color: var(--text-muted); margin-top: 3px; }
+
+    .v3d-linha {
+        display: flex; justify-content: space-between; gap: 10px;
+        padding: 8px 0; border-bottom: 1px solid var(--border); font-size: .85rem;
+    }
+    .v3d-linha span:first-child { color: var(--text-muted); }
+    .v3d-linha span:last-child { font-weight: 600; text-align: right; }
+
+    .v3d-secao {
+        font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .6px;
+        color: var(--text-muted); margin: 18px 0 6px;
+    }
+
+    .v3d-barra { height: 7px; background: var(--border); border-radius: 99px; overflow: hidden; margin-top: 5px; }
+    .v3d-barra > div { height: 100%; border-radius: 99px; transition: width .6s ease; }
+
+    .v3d-item-lista {
+        display: grid; grid-template-columns: 1fr 60px 40px; align-items: center; gap: 8px;
+        padding: 8px 6px; border-radius: 8px; cursor: pointer; font-size: .84rem;
+    }
+    .v3d-item-lista:hover { background: var(--accent-soft); }
+    .v3d-item-lista small { display: block; color: var(--text-muted); font-size: .72rem; }
+    .v3d-item-lista b { text-align: right; }
+
+    .v3d-avisos {
+        margin-top: 12px; border: 1px solid; border-left-width: 4px; border-radius: 10px;
+        padding: 10px 12px; font-size: .88rem; font-weight: 600; line-height: 1.6;
+    }
+    .v3d-avisos small { display: block; color: var(--text-muted); font-weight: 400; font-size: .72rem; margin-top: 2px; }
+    .v3d-item-aviso { border-left: 3px solid; border-radius: 0 8px 8px 0; margin-bottom: 4px; background: var(--bg); }
+
+    .v3d-acoes { display: flex; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
+
+    .v3d-resumo { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 14px 0 4px; }
+    .v3d-resumo div {
+        background: var(--bg); border-radius: 10px; padding: 10px 6px; text-align: center;
+    }
+    .v3d-resumo b { display: block; font-size: 1.35rem; }
+    .v3d-resumo span { font-size: .68rem; color: var(--text-muted); text-transform: uppercase; }
+
+    /* modo TV: ocupa a tela toda e passa sozinho pelas impressoras */
+    .v3d-wrap.tv {
+        position: fixed; inset: 0; z-index: 3000; height: 100vh; min-height: 0;
+        padding: 16px; background: var(--bg); grid-template-columns: minmax(0, 1fr) 400px;
+    }
+    .v3d-wrap.tv .v3d-dica { display: none; }
+    .v3d-wrap.tv .v3d-painel { font-size: 1.08rem; }
+    .v3d-wrap.tv .v3d-painel h3 { font-size: 1.45rem; }
+
+    .v3d-tv-info {
+        position: absolute; left: 14px; bottom: 12px; max-width: calc(100% - 28px);
+        font-size: .9rem; font-weight: 600; color: var(--text);
+        background: var(--bg-elevated); border: 1px solid var(--border);
+        padding: 8px 14px; border-radius: 999px; box-shadow: var(--shadow); pointer-events: none;
+        overflow: hidden;
+    }
+    .v3d-tv-info .barra {
+        position: absolute; left: 0; bottom: 0; height: 3px; background: var(--accent);
+    }
+
+    @media (max-width: 980px) {
+        .v3d-wrap { grid-template-columns: 1fr; height: auto; }
+        .v3d-palco { height: 60vh; min-height: 380px; }
+    }
+</style>
+
+<div class="page-header">
+    <div>
+        <h2>Visão 3D</h2>
+        <p>Todas as impressoras em 3D. Arraste pra girar, role pra dar zoom e clique numa impressora.</p>
+    </div>
+</div>
+
+<div class="v3d-wrap" data-csrf="{{ csrf_token() }}">
+    <div class="v3d-palco" id="palco">
+        <div class="v3d-carregando" id="carregando"><i class="bi bi-arrow-repeat"></i>&nbsp; Montando a sala 3D…</div>
+        <div class="v3d-botoes">
+            <button id="btnGirar" title="Girar a câmera em volta"><i class="bi bi-arrow-clockwise"></i> Girar</button>
+            <button id="btnGeral" title="Voltar pra visão de todas"><i class="bi bi-grid-3x3-gap"></i> Todas</button>
+            <button id="btnTV" title="Tela cheia, passando sozinho pelas impressoras com problema"><i class="bi bi-tv"></i> Modo TV</button>
+        </div>
+        <div class="v3d-tv-info" id="tvInfo" hidden></div>
+        <div class="v3d-dica"><i class="bi bi-mouse"></i> arrastar = girar · rolar = zoom · botão direito = mover · clique = detalhes</div>
+    </div>
+
+    <aside class="v3d-painel" id="painel"></aside>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script type="importmap">
+{
+    "imports": {
+        "three": "{{ url_for('static', filename='js/vendor/three/three.module.min.js') }}",
+        "three/addons/": "{{ url_for('static', filename='js/vendor/three/') }}"
+    }
+}
+</script>
+<script type="module" src="{{ url_for('static', filename='js/visao3d.js') }}"></script>
+{% endblock %}

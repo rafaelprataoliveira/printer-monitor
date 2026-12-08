@@ -1,0 +1,177 @@
+{% extends "base.html" %}
+
+{% block titulo %}Printer Monitor — Dashboard{% endblock %}
+
+{% block conteudo %}
+
+{% set total = impressoras|length %}
+{% set online = impressoras|selectattr('6','equalto','Online')|list|length %}
+{% set offline = total - online %}
+
+{% set ns = namespace(total_paginas=0, criticos=0) %}
+{% for i in impressoras %}
+    {% set ns.total_paginas = ns.total_paginas + (i[5] or 0) %}
+    {% if i[8] is not none and i[8] < 15 %}{% set ns.criticos = ns.criticos + 1 %}{% endif %}
+{% endfor %}
+
+<div class="page-header">
+    <div>
+        <h2>Dashboard</h2>
+        <p>Visão geral do parque de impressoras</p>
+    </div>
+</div>
+
+<!-- ---------------- CARDS ---------------- -->
+<div class="stats-row">
+
+    <div class="stat-pill">
+        <div class="stat-circle-icon"><i class="bi bi-printer-fill"></i></div>
+        <div>
+            <div class="stat-pill-value">{{ total }}</div>
+            <div class="stat-pill-label">Impressoras</div>
+        </div>
+    </div>
+
+    <div class="stat-pill">
+        <div class="stat-circle-icon" style="background:rgba(46,204,113,.15); color:#2ecc71;">
+            <i class="bi bi-wifi"></i>
+        </div>
+        <div>
+            <div class="stat-pill-value">{{ online }}</div>
+            <div class="stat-pill-label">Online</div>
+        </div>
+    </div>
+
+    <div class="stat-pill">
+        <div class="stat-circle-icon" style="background:rgba(231,76,60,.15); color:#e74c3c;">
+            <i class="bi bi-wifi-off"></i>
+        </div>
+        <div>
+            <div class="stat-pill-value">{{ offline }}</div>
+            <div class="stat-pill-label">Offline</div>
+        </div>
+    </div>
+
+    <div class="stat-pill">
+        <div class="stat-circle-icon" style="background:rgba(230,126,34,.15); color:#e67e22;">
+            <i class="bi bi-exclamation-triangle-fill"></i>
+        </div>
+        <div>
+            <div class="stat-pill-value">{{ ns.criticos }}</div>
+            <div class="stat-pill-label">Alertas</div>
+        </div>
+    </div>
+
+    <div class="stat-pill">
+        <div class="stat-circle-icon"><i class="bi bi-box-seam"></i></div>
+        <div>
+            <div class="stat-pill-value">{{ ns.criticos }}</div>
+            <div class="stat-pill-label">Consum. críticos</div>
+        </div>
+    </div>
+
+    <div class="stat-pill">
+        <div class="stat-circle-icon"><i class="bi bi-file-earmark-text-fill"></i></div>
+        <div>
+            <div class="stat-pill-value">{{ "{:,}".format(ns.total_paginas).replace(",", ".") }}</div>
+            <div class="stat-pill-label">Total de páginas</div>
+        </div>
+    </div>
+
+</div>
+
+<!-- ---------------- TABELA ---------------- -->
+<div class="table-card">
+
+    <div class="table-toolbar">
+        <div class="search-box">
+            <i class="bi bi-search"></i>
+            <input id="pesquisa" placeholder="Pesquisar por nome, setor, IP...">
+        </div>
+    </div>
+
+    <div class="table-scroll">
+        <table class="lex-table" id="tabelaImpressoras">
+            <thead>
+                <tr>
+                    <th data-col="0">Nome</th>
+                    <th data-col="1">Setor</th>
+                    <th data-col="2">IP</th>
+                    <th data-col="3">Modelo</th>
+                    <th data-col="4">Contador</th>
+                    <th data-col="5">Status</th>
+                    <th data-col="6">Consumíveis</th>
+                    <th data-col="7">Última Coleta</th>
+                    <th>Ações</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for i in impressoras %}
+                {% if i[8] is not none %}
+                    {% set pct_demo = i[8] %}
+                {% else %}
+                    {% set pct_demo = none %}
+                {% endif %}
+                {% if pct_demo is none %}
+                    {% set cor = "#6b7c85" %}
+                {% elif pct_demo >= 60 %}
+                    {% set cor = "#2ecc71" %}
+                {% elif pct_demo >= 35 %}
+                    {% set cor = "#f1c40f" %}
+                {% elif pct_demo >= 15 %}
+                    {% set cor = "#e67e22" %}
+                {% else %}
+                    {% set cor = "#e74c3c" %}
+                {% endif %}
+                <tr>
+                    <td><strong>{{ i[1] }}</strong></td>
+                    <td>{{ i[2] }}</td>
+                    <td><span style="color:var(--accent);">{{ i[3] }}</span></td>
+                    <td>{{ i[4] or "-" }}</td>
+                    <td><strong>{{ "{:,}".format(i[5]).replace(",", ".") }}</strong></td>
+                    <td>
+                        {% if i[6] == "Online" and i[9] %}
+                        <div class="status-line falha" title="{{ i[9] }}"><span class="status-dot falha"></span>Falha na coleta</div>
+                        {% elif i[6] == "Online" %}
+                        <div class="status-line"><span class="status-dot online"></span>Online</div>
+                        {% else %}
+                        <div class="status-line"><span class="status-dot offline"></span>Offline</div>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <div class="consumivel-wrap">
+                            <div class="consumivel-bar">
+                                <div class="consumivel-bar-fill" style="width:{{ pct_demo if pct_demo is not none else 0 }}%; background:{{ cor }};"></div>
+                            </div>
+                            <span class="consumivel-pct">{% if pct_demo is not none %}{{ pct_demo }}%{% else %}-{% endif %}</span>
+                        </div>
+                    </td>
+                    <td>{{ i[7] or "-" }}</td>
+                    <td>
+                        <div style="display:flex; gap:6px;">
+                            <a href="/atualizar/{{ i[0] }}" class="btn-lex btn-icon-only action-update" title="Atualizar">
+                                <i class="bi bi-arrow-repeat"></i>
+                            </a>
+                            <a href="/historico/{{ i[0] }}" class="btn-lex btn-icon-only action-history" title="Histórico">
+                                <i class="bi bi-clock-history"></i>
+                            </a>
+                            <a href="/excluir/{{ i[0] }}" class="btn-lex btn-icon-only action-delete" title="Excluir"
+                               onclick="return confirm('Deseja excluir esta impressora?')">
+                                <i class="bi bi-trash"></i>
+                            </a>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <div class="table-footer">
+        <span id="infoPaginacao"></span>
+        <div class="pagination-lex" id="paginacao"></div>
+    </div>
+
+</div>
+
+{% endblock %}

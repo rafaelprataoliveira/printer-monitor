@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+
+{% block titulo %}Printer Monitor — Histórico{% endblock %}
+
+{% block conteudo %}
+
+<div class="page-header">
+    <div>
+        <h2>Histórico</h2>
+        <p>Escolha uma impressora para ver a evolução do contador</p>
+    </div>
+</div>
+
+<div class="table-card">
+    <div class="table-scroll">
+        <table class="lex-table">
+            <thead>
+                <tr>
+                    <th>Nome</th>
+                    <th>Setor</th>
+                    <th>IP</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for i in impressoras %}
+                <tr>
+                    <td><strong>{{ i[1] }}</strong></td>
+                    <td>{{ i[2] }}</td>
+                    <td>{{ i[3] }}</td>
+                    <td>
+                        <a href="/historico/{{ i[0] }}" class="btn-lex btn-primary-lex">
+                            <i class="bi bi-clock-history"></i> Ver histórico
+                        </a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+{% endblock %}

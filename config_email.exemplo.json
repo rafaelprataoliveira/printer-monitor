@@ -1,0 +1,30 @@
+{
+    "_ajuda": "Copie este arquivo para config_email.json e preencha. Depois rode: venv\\Scripts\\python.exe testar_email.py",
+
+    "ativo": true,
+
+    "_ajuda_smtp": "Microsoft 365: smtp.office365.com, 587, starttls | Gmail/Google Workspace: smtp.gmail.com, 587, starttls (senha de app) | seguranca: starttls, ssl ou nenhuma. Se o servidor nao pede login (relay interno), deixe usuario vazio.",
+    "smtp_servidor": "smtp.office365.com",
+    "smtp_porta": 587,
+    "seguranca": "starttls",
+    "usuario": "impressoras@suaempresa.com.br",
+    "senha": "",
+
+    "remetente": "Central de Impressoras - T.I. <impressoras@suaempresa.com.br>",
+    "destinatarios": ["ti@suaempresa.com.br"],
+
+    "_ajuda_niveis": "Percentuais de toner. baixo e critico disparam o alerta; atencao e o corte da lista no resumo semanal.",
+    "toner_baixo": 20,
+    "toner_critico": 10,
+    "toner_atencao": 30,
+
+    "_ajuda_resumo": "Relatorio semanal com o nivel de toner de todas as impressoras, enviado para os destinatarios acima (sexta, apos a coleta das 08h). Para nao receber, troque true por false.",
+    "resumo_semanal": true,
+    "resumo_semanal_dia": "sexta",
+
+    "_ajuda_mensal": "Relatorio mensal pro fornecedor (contadores, toners trocados, planilha anexa), enviado no dia 1 apos a coleta das 08h para destinatarios_mensal + copia para os destinatarios acima. Para nao enviar, troque true por false.",
+    "relatorio_mensal": true,
+    "destinatarios_mensal": [],
+
+    "endereco_painel": "http://10.0.1.47:5000"
+}

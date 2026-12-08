@@ -1,0 +1,142 @@
+{% extends "base.html" %}
+
+{% block titulo %}Printer Monitor — Relatórios{% endblock %}
+
+{% block conteudo %}
+
+<div class="page-header">
+    <div>
+        <h2>Relatórios</h2>
+        <p>Contagem de páginas por mês, por impressora e por setor</p>
+    </div>
+</div>
+
+<div class="rel-abas">
+    <a href="/relatorios" class="ativa"><i class="bi bi-file-earmark-text"></i> Páginas</a>
+    <a href="/relatorios/ocorrencias"><i class="bi bi-exclamation-triangle"></i> Ocorrências</a>
+</div>
+
+<div class="settings-card">
+    <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
+
+        <form method="GET" style="display:flex; align-items:center; gap:12px; margin:0;">
+            <label class="settings-row-label" style="margin:0;">Mês:</label>
+            <select name="mes" onchange="this.form.submit()"
+                    style="padding:8px 12px; border-radius:8px; border:1px solid var(--border); background:var(--bg); color:var(--text);">
+                {% for m in meses %}
+                <option value="{{ m }}" {% if m == mes_selecionado %}selected{% endif %}>{{ m }}</option>
+                {% endfor %}
+            </select>
+        </form>
+
+        <label class="settings-row-label" style="margin:0;">Ver por:</label>
+        <select id="seletorVisao" onchange="alternarVisaoRelatorio()"
+                style="padding:8px 12px; border-radius:8px; border:1px solid var(--border); background:var(--bg); color:var(--text);">
+            <option value="setor">Setor</option>
+            <option value="impressora">Impressora</option>
+        </select>
+
+        <button type="button" class="btn-lex btn-primary-lex" onclick="window.print()">
+            <i class="bi bi-file-earmark-pdf"></i> Exportar PDF
+        </button>
+
+        <div style="margin-left:auto; display:flex; align-items:center; gap:8px;">
+            <div class="stat-circle-icon"><i class="bi bi-file-earmark-text-fill"></i></div>
+            <div>
+                <div class="stat-pill-value">{{ "{:,}".format(total_mes).replace(",", ".") }}</div>
+                <div class="stat-pill-label">Total do mês</div>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<div id="tabelaSetor" class="table-card">
+    <div class="table-toolbar">
+        <span class="settings-row-label">Resumo por setor — {{ mes_selecionado }}</span>
+    </div>
+    <div class="table-scroll" style="max-height:480px;">
+        <table class="lex-table">
+            <thead>
+                <tr>
+                    <th>Setor</th>
+                    <th>Páginas no mês</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for setor, total in resumo_setor_mes %}
+                <tr>
+                    <td><strong>{{ setor }}</strong></td>
+                    <td>{{ "{:,}".format(total).replace(",", ".") }}</td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="2" class="settings-row-desc">Sem dados suficientes nesse mês.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div id="tabelaImpressora" class="table-card" style="display:none;">
+    <div class="table-toolbar">
+        <span class="settings-row-label">Por impressora — {{ mes_selecionado }}</span>
+    </div>
+    <div class="table-scroll" style="max-height:480px;">
+        <table class="lex-table">
+            <thead>
+                <tr>
+                    <th>Nome</th>
+                    <th>Setor</th>
+                    <th>IP</th>
+                    <th>Páginas no mês</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for nome, setor, ip, total in linhas_relatorio %}
+                <tr>
+                    <td><strong>{{ nome }}</strong></td>
+                    <td>{{ setor }}</td>
+                    <td>{{ ip }}</td>
+                    <td>{{ "{:,}".format(total).replace(",", ".") if total else "-" }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<style>
+    .rel-abas { display: flex; gap: 6px; margin: -4px 0 16px; }
+    .rel-abas a { padding: 8px 16px; border-radius: 10px; border: 1px solid var(--border); color: var(--text-muted);
+                  text-decoration: none; font-weight: 600; font-size: .88rem; background: var(--bg-elevated); }
+    .rel-abas a:hover { color: var(--accent); border-color: var(--accent); }
+    .rel-abas a.ativa { background: var(--accent); border-color: var(--accent); color: #fff; }
+    @media print { .rel-abas { display: none !important; } }
+    @media print {
+        .sidebar, .topbar, #seletorVisao, .btn-lex, form[method="GET"] {
+            display: none !important;
+        }
+        .table-scroll {
+            max-height: none !important;
+            overflow: visible !important;
+        }
+        body, .page-body {
+            background: #fff !important;
+            color: #000 !important;
+        }
+    }
+</style>
+<script>
+function alternarVisaoRelatorio() {
+    const visao = document.getElementById("seletorVisao").value;
+    document.getElementById("tabelaSetor").style.display = (visao === "setor") ? "block" : "none";
+    document.getElementById("tabelaImpressora").style.display = (visao === "impressora") ? "block" : "none";
+}
+</script>
+{% endblock %}
+

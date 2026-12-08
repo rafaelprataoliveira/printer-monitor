@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+
+{% block titulo %}Printer Monitor — Editar Impressora{% endblock %}
+
+{% block conteudo %}
+
+<div class="page-header">
+    <div>
+        <h2>Editar Impressora</h2>
+        <p>Atualizar nome, setor ou IP</p>
+    </div>
+</div>
+
+<div class="settings-card" style="max-width:560px;">
+    <form method="POST">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+        <div class="mb-3">
+            <label class="form-label">Nome</label>
+            <input type="text" name="nome" class="form-control" value="{{ impressora[1] }}" required
+                   style="background:var(--bg); color:var(--text); border:1px solid var(--border);">
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label">Setor</label>
+            <input type="text" name="setor" class="form-control" value="{{ impressora[2] }}" required
+                   style="background:var(--bg); color:var(--text); border:1px solid var(--border);">
+        </div>
+
+        <div class="mb-4">
+            <label class="form-label">Endereço IP</label>
+            <input type="text" id="ip" name="ip" class="form-control" value="{{ impressora[3] }}" required
+                   style="background:var(--bg); color:var(--text); border:1px solid var(--border);">
+            <div class="form-text">Utilize somente o IP da interface Web da impressora.</div>
+        </div>
+
+        <hr style="border-color:var(--border);">
+
+        <div class="d-flex justify-content-between">
+            <a href="/impressoras" class="btn-lex" style="background:var(--border); color:var(--text);">
+                <i class="bi bi-arrow-left"></i> Voltar
+            </a>
+            <button type="submit" class="btn-lex btn-success-lex">
+                <i class="bi bi-save"></i> Salvar Alterações
+            </button>
+        </div>
+
+    </form>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.getElementById("ip").addEventListener("blur", function () {
+    let ip = this.value.trim();
+    let regex = /^(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}$/;
+    if (ip !== "" && !ip.toLowerCase().includes("usb") && !regex.test(ip)) {
+        alert("IP inválido.");
+        this.focus();
+    }
+});
+</script>
+{% endblock %}

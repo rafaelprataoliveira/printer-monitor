@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+
+{% block titulo %}Printer Monitor — Configurações{% endblock %}
+
+{% block conteudo %}
+
+<div class="page-header">
+    <div>
+        <h2>Configurações</h2>
+        <p>Preferências gerais do sistema</p>
+    </div>
+</div>
+
+<div class="settings-card">
+    <div class="settings-row">
+        <div>
+            <div class="settings-row-label">Tema escuro</div>
+            <div class="settings-row-desc">Alterna entre tema claro e escuro</div>
+        </div>
+        <button class="theme-switch"><span class="knob"></span></button>
+    </div>
+
+    <div class="settings-row">
+        <div>
+            <div class="settings-row-label">Atualização automática</div>
+            <div class="settings-row-desc">Recoleta os contadores periodicamente</div>
+        </div>
+        <button class="theme-switch"><span class="knob"></span></button>
+    </div>
+
+    <div class="settings-row">
+        <div>
+            <div class="settings-row-label">Intervalo de coleta</div>
+            <div class="settings-row-desc">De quanto em quanto tempo coletar</div>
+        </div>
+        <select style="padding:8px 12px; border-radius:8px; border:1px solid var(--border); background:var(--bg); color:var(--text);">
+            <option>A cada 1 hora</option>
+            <option>A cada 6 horas</option>
+            <option>1 vez por dia</option>
+            <option>1 vez por mês</option>
+        </select>
+    </div>
+</div>
+
+<div class="settings-card">
+    <div class="settings-row">
+        <div>
+            <div class="settings-row-label">Backup do banco de dados</div>
+            <div class="settings-row-desc">Salva uma cópia de impressoras.db</div>
+        </div>
+        <button class="btn-lex btn-primary-lex"><i class="bi bi-download"></i> Gerar backup</button>
+    </div>
+
+    <div class="settings-row">
+        <div>
+            <div class="settings-row-label">Usuários</div>
+            <div class="settings-row-desc">Gerenciar quem acessa o sistema</div>
+        </div>
+        <button class="btn-lex btn-primary-lex"><i class="bi bi-people"></i> Gerenciar</button>
+    </div>
+
+    <div class="settings-row">
+        <div>
+            <div class="settings-row-label">Senha</div>
+            <div class="settings-row-desc">Alterar senha de acesso</div>
+        </div>
+        <button class="btn-lex btn-primary-lex"><i class="bi bi-key"></i> Alterar</button>
+    </div>
+</div>
+
+{% endblock %}

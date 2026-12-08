@@ -1,0 +1,18 @@
+venv/
+__pycache__/
+*.pyc
+
+# dados e arquivos gerados em produção
+impressoras.db
+impressoras.db-*
+backups/
+logs/
+
+# chave secreta da sessão (gerada automaticamente na primeira execução)
+.secret_key
+
+# configuração de e-mail (tem a senha do SMTP)
+config_email.json
+
+# testes
+.pytest_cache/

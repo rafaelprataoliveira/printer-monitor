@@ -1,0 +1,356 @@
+{% extends "base.html" %}
+
+{% block titulo %}Printer Monitor — Dashboard{% endblock %}
+
+{% set total = impressoras|length %}
+{% set online = impressoras|selectattr('6','equalto','Online')|list|length %}
+{% set offline = total - online %}
+
+{% set ns = namespace(total_paginas=0, criticos=0) %}
+{% for i in impressoras %}
+    {% set ns.total_paginas = ns.total_paginas + (i[5] or 0) %}
+    {% if i[8] is not none and i[8] < 15 %}{% set ns.criticos = ns.criticos + 1 %}{% endif %}
+{% endfor %}
+
+{% block conteudo %}
+
+<div class="page-header">
+    <div>
+        <h2>Dashboard</h2>
+        <p>Visão geral do parque de impressoras</p>
+    </div>
+</div>
+
+<!-- ---------------- GRADE 3x2 = 6 QUADROS ---------------- -->
+<div style="display:grid; grid-template-columns: repeat(3, 1fr); gap:14px;">
+
+    <!-- QUADRO 1: ícones -->
+    <div class="settings-card" style="height:240px; margin-bottom:0; display:flex; flex-direction:row; align-items:center; justify-content:space-evenly; gap:8px; padding:14px 16px;">
+
+        <div class="stat-pill">
+            <div class="stat-circle-icon lg"><i class="bi bi-printer-fill"></i></div>
+            <div>
+                <div class="stat-pill-value lg">{{ total }}</div>
+                <div class="stat-pill-label">Impressoras</div>
+            </div>
+        </div>
+
+        <div class="stat-pill">
+            <div class="stat-circle-icon lg" style="background:rgba(46,204,113,.15); color:#2ecc71;">
+                <i class="bi bi-wifi"></i>
+            </div>
+            <div>
+                <div class="stat-pill-value lg">{{ online }}</div>
+                <div class="stat-pill-label">Online</div>
+            </div>
+        </div>
+
+        <div class="stat-pill">
+            <div class="stat-circle-icon lg" style="background:rgba(231,76,60,.15); color:#e74c3c;">
+                <i class="bi bi-wifi-off"></i>
+            </div>
+            <div>
+                <div class="stat-pill-value lg">{{ offline }}</div>
+                <div class="stat-pill-label">Offline</div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- QUADRO 2: Online x Offline -->
+    <div class="settings-card" style="height:240px; margin-bottom:0; display:flex; flex-direction:column; overflow:hidden;">
+        <div class="settings-row-label" style="margin-bottom:6px;">Online x Offline</div>
+        <div id="msgErroGraficoStatus" class="settings-row-desc" style="display:none;">Não foi possível carregar o gráfico.</div>
+        <div style="flex:1; position:relative; min-height:0;">
+            <canvas id="graficoStatus"></canvas>
+        </div>
+    </div>
+
+    <!-- QUADRO 3: Páginas impressas por mês -->
+    <div class="settings-card" style="height:240px; margin-bottom:0; display:flex; flex-direction:column; overflow:hidden;">
+        <div class="settings-row-label" style="margin-bottom:6px;">Páginas impressas por mês</div>
+        <div id="msgErroGraficoMensal" class="settings-row-desc" style="display:none;">Não foi possível carregar o gráfico.</div>
+        <div style="flex:1; position:relative; min-height:0;">
+            <canvas id="graficoMensal"></canvas>
+        </div>
+    </div>
+
+    <!-- QUADRO 4: Distribuição por setor -->
+    <div class="settings-card" style="height:240px; margin-bottom:0; display:flex; flex-direction:column; overflow:hidden;">
+        <div class="settings-row-label" style="margin-bottom:6px;">Distribuição por setor</div>
+        <div id="msgErroGraficoSetores" class="settings-row-desc" style="display:none;">Não foi possível carregar o gráfico.</div>
+        <div style="flex:1; position:relative; min-height:0;">
+            <canvas id="graficoSetores"></canvas>
+        </div>
+    </div>
+
+    <!-- QUADRO 5: Páginas impressas este mês (rosca) -->
+    <div class="settings-card" style="height:240px; margin-bottom:0; display:flex; flex-direction:column; overflow:hidden;">
+        <div class="settings-row-label" style="margin-bottom:6px;">Páginas este mês</div>
+        <div id="msgErroGraficoMesAtual" class="settings-row-desc" style="display:none;">Não foi possível carregar o gráfico.</div>
+        <div style="flex:1; position:relative; min-height:0;">
+            <canvas id="graficoMesAtual"></canvas>
+        </div>
+    </div>
+
+    <!-- QUADRO 6: Distribuição por setor (mês atual) -->
+    <div class="settings-card" style="height:240px; margin-bottom:0; display:flex; flex-direction:column; overflow:hidden;">
+        <div class="settings-row-label" style="margin-bottom:6px;">Distribuição por setor (este mês)</div>
+        <div id="msgErroGraficoSetoresMes" class="settings-row-desc" style="display:none;">Não foi possível carregar o gráfico.</div>
+        <div style="flex:1; position:relative; min-height:0;">
+            <canvas id="graficoSetoresMes"></canvas>
+        </div>
+    </div>
+
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/chart.min.js') }}"></script>
+<script>
+(function () {
+
+    const debugEl = document.getElementById("debugInfo");
+
+    if (typeof Chart === "undefined") {
+        console.error("Printer Monitor: Chart.js não carregou. Verifique se o arquivo static/js/chart.min.js existe.");
+        if (debugEl) debugEl.textContent = "DIAGNÓSTICO: Chart.js NÃO carregou (typeof Chart = undefined). Verifique static/js/chart.min.js.";
+        ["msgErroGraficoMensal", "msgErroGraficoStatus", "msgErroGraficoSetores"].forEach(function (id) {
+            const el = document.getElementById(id);
+            if (el) el.style.display = "block";
+        });
+        return;
+    }
+
+    const corTexto = getComputedStyle(document.documentElement).getPropertyValue('--text-muted').trim() || "#8fa2ad";
+    const corGrade = getComputedStyle(document.documentElement).getPropertyValue('--border').trim() || "#223038";
+    const corAccent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || "#4a8fc2";
+
+    const paletaCores = ["#4a8fc2", "#2ecc71", "#e67e22", "#e74c3c", "#9b59b6", "#f1c40f", "#1abc9c", "#95a5a6"];
+
+    Chart.defaults.color = corTexto;
+    Chart.defaults.font.family = "Segoe UI, Inter, system-ui, sans-serif";
+
+    if (debugEl) {
+        debugEl.textContent =
+            "DIAGNÓSTICO: Chart.js OK (v" + Chart.version + ") | " +
+            "online=" + {{ online }} + " offline=" + {{ offline }} + " | " +
+            "meses=" + JSON.stringify({{ meses|tojson }}) + " | " +
+            "valoresMensal=" + JSON.stringify({{ valores_mensal|tojson }}) + " | " +
+            "setores=" + JSON.stringify({{ setores|tojson }}) + " | " +
+            "valoresSetor=" + JSON.stringify({{ valores_setor|tojson }});
+    }
+
+    // ---------------- Gráfico mensal (linha, picos retos tipo triângulo) ----------------
+    try {
+        const meses = {{ meses|tojson }};
+        const valoresMensal = {{ valores_mensal|tojson }};
+
+        new Chart(document.getElementById("graficoMensal"), {
+            type: "line",
+            data: {
+                labels: meses,
+                datasets: [{
+                    label: "Páginas impressas",
+                    data: valoresMensal,
+                    borderColor: corAccent,
+                    backgroundColor: "transparent",
+                    borderWidth: 3,
+                    tension: 0,
+                    pointRadius: 4,
+                    pointBackgroundColor: corAccent
+                }]
+            },
+            options: {
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: {
+                    x: { grid: { display: false } },
+                    y: { grid: { color: corGrade }, beginAtZero: true }
+                }
+            }
+        });
+    } catch (erro) {
+        console.error("Printer Monitor: erro no gráfico mensal:", erro);
+        document.getElementById("msgErroGraficoMensal").style.display = "block";
+    }
+
+    // ---------------- Gráfico Online x Offline (rosca quadrada, com % no centro) ----------------
+    try {
+        const totalImpressoras = {{ online }} + {{ offline }};
+        const pctOnline = totalImpressoras > 0 ? Math.round(({{ online }} / totalImpressoras) * 100) : 0;
+
+        const pluginTextoCentral = {
+            id: "textoCentral",
+            beforeDraw(chart) {
+                const { ctx, chartArea: { top, left, width, height } } = chart;
+                ctx.save();
+                const centroX = left + width / 2;
+                const centroY = top + height / 2;
+
+                ctx.textAlign = "center";
+                ctx.textBaseline = "middle";
+
+                ctx.font = "700 20px Segoe UI, Inter, sans-serif";
+                ctx.fillStyle = corTexto;
+                ctx.fillText(pctOnline + "%", centroX, centroY - 8);
+
+                ctx.font = "400 10px Segoe UI, Inter, sans-serif";
+                ctx.fillText("Online", centroX, centroY + 12);
+
+                ctx.restore();
+            }
+        };
+
+        new Chart(document.getElementById("graficoStatus"), {
+            type: "doughnut",
+            data: {
+                labels: ["Online", "Offline"],
+                datasets: [{
+                    data: [{{ online }}, {{ offline }}],
+                    backgroundColor: ["#2ecc71", "#e74c3c"],
+                    borderWidth: 0
+                }]
+            },
+            options: {
+                maintainAspectRatio: false,
+                aspectRatio: 1,
+                cutout: "72%",
+                plugins: { legend: { position: "bottom" } }
+            },
+            plugins: [pluginTextoCentral]
+        });
+    } catch (erro) {
+        console.error("Printer Monitor: erro no gráfico de status:", erro);
+        document.getElementById("msgErroGraficoStatus").style.display = "block";
+    }
+
+    // ---------------- Gráfico páginas deste mês (rosca) ----------------
+    try {
+        const totalMesAtual = {{ total_mes_atual }};
+        const totalGeral = {{ ns.total_paginas }};
+        const restante = Math.max(totalGeral - totalMesAtual, 0);
+
+        const pluginTextoMes = {
+            id: "textoMes",
+            beforeDraw(chart) {
+                const { ctx, chartArea: { top, left, width, height } } = chart;
+                ctx.save();
+                const centroX = left + width / 2;
+                const centroY = top + height / 2;
+
+                ctx.textAlign = "center";
+                ctx.textBaseline = "middle";
+
+                ctx.font = "700 16px Segoe UI, Inter, sans-serif";
+                ctx.fillStyle = corTexto;
+                ctx.fillText(totalMesAtual.toLocaleString("pt-BR"), centroX, centroY - 6);
+
+                ctx.font = "400 10px Segoe UI, Inter, sans-serif";
+                ctx.fillText("este mês", centroX, centroY + 12);
+
+                ctx.restore();
+            }
+        };
+
+        new Chart(document.getElementById("graficoMesAtual"), {
+            type: "doughnut",
+            data: {
+                labels: ["Este mês", "Restante do total"],
+                datasets: [{
+                    data: [totalMesAtual, restante],
+                    backgroundColor: [corAccent, "rgba(255,255,255,0.08)"],
+                    borderWidth: 0
+                }]
+            },
+            options: {
+                maintainAspectRatio: false,
+                cutout: "72%",
+                plugins: {
+                    legend: {
+                        position: "bottom",
+                        labels: { boxWidth: 10, font: { size: 10 } }
+                    }
+                }
+            },
+            plugins: [pluginTextoMes]
+        });
+    } catch (erro) {
+        console.error("Printer Monitor: erro no gráfico do mês atual:", erro);
+        document.getElementById("msgErroGraficoMesAtual").style.display = "block";
+    }
+
+    // ---------------- Gráfico por setor (pizza) ----------------
+    try {
+        const setores = {{ setores|tojson }};
+        const valoresSetor = {{ valores_setor|tojson }};
+        const cores = setores.map((s, i) => paletaCores[i % paletaCores.length]);
+
+        new Chart(document.getElementById("graficoSetores"), {
+            type: "pie",
+            data: {
+                labels: setores,
+                datasets: [{
+                    data: valoresSetor,
+                    backgroundColor: cores,
+                    borderWidth: 0
+                }]
+            },
+            options: {
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        position: "bottom",
+                        labels: {
+                            boxWidth: 9,
+                            font: { size: 9 },
+                            padding: 5
+                        }
+                    }
+                }
+            }
+        });
+    } catch (erro) {
+        console.error("Printer Monitor: erro no gráfico de setores:", erro);
+        document.getElementById("msgErroGraficoSetores").style.display = "block";
+    }
+
+    // ---------------- Gráfico por setor, mês atual (pizza — cópia do de cima) ----------------
+    try {
+        const setoresMes = {{ setores_mes|tojson }};
+        const valoresSetorMes = {{ valores_setor_mes|tojson }};
+        const coresMes = setoresMes.map((s, i) => paletaCores[i % paletaCores.length]);
+
+        new Chart(document.getElementById("graficoSetoresMes"), {
+            type: "pie",
+            data: {
+                labels: setoresMes,
+                datasets: [{
+                    data: valoresSetorMes,
+                    backgroundColor: coresMes,
+                    borderWidth: 0
+                }]
+            },
+            options: {
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        position: "bottom",
+                        labels: {
+                            boxWidth: 9,
+                            font: { size: 9 },
+                            padding: 5
+                        }
+                    }
+                }
+            }
+        });
+    } catch (erro) {
+        console.error("Printer Monitor: erro no gráfico de setores (mês):", erro);
+        document.getElementById("msgErroGraficoSetoresMes").style.display = "block";
+    }
+
+})();
+</script>
+{% endblock %}

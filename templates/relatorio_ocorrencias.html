@@ -1,0 +1,305 @@
+{% extends "base.html" %}
+
+{% macro link(impressora=filtros.impressora_id, formato=None) -%}
+{{ url_for('relatorio_ocorrencias', periodo=filtros.periodo, de=filtros.de, ate=filtros.ate,
+           setor=filtros.setor, tipo=filtros.tipo, impressora=impressora, formato=formato) }}
+{%- endmacro %}
+
+{% block titulo %}Printer Monitor — Ocorrências{% endblock %}
+
+{% block conteudo %}
+
+{% set cores = {
+    "Sem papel": "#e74c3c", "Papel atolado": "#c0392b", "Porta/tampa aberta": "#d35400",
+    "Pouco papel": "#e67e22", "Manutenção": "#2f6690",
+    "Bandeja fora do lugar": "#8e44ad", "Bandeja de saída cheia": "#9b59b6",
+    "Cartucho / toner": "#16a085", "Cilindro / unidade de imagem": "#27ae60",
+    "Fusor": "#b9770e", "Impressora em pausa": "#5d6d7e", "Erro / chamar assistência": "#922b21",
+} %}
+
+<style>
+    .rel-abas { display: flex; gap: 6px; margin: -4px 0 16px; }
+    .rel-abas a { padding: 8px 16px; border-radius: 10px; border: 1px solid var(--border); color: var(--text-muted);
+                  text-decoration: none; font-weight: 600; font-size: .88rem; background: var(--bg-elevated); }
+    .rel-abas a:hover { color: var(--accent); border-color: var(--accent); }
+    .rel-abas a.ativa { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+    .oc-filtros { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: end; }
+    .oc-filtros label { display: block; font-size: .72rem; font-weight: 700; color: var(--text-muted);
+                        text-transform: uppercase; letter-spacing: .5px; margin-bottom: 4px; }
+    .oc-filtros select, .oc-filtros input {
+        padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: .88rem;
+    }
+    .oc-filtros .acoes { margin-left: auto; display: flex; gap: 8px; }
+
+    .oc-cards { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin: 16px 0; }
+    .oc-card { background: var(--bg-elevated); border: 1px solid var(--border); border-radius: var(--radius);
+               box-shadow: var(--shadow); padding: 14px 16px; }
+    .oc-card .r { font-size: .72rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: .5px; }
+    .oc-card .v { font-size: 1.6rem; font-weight: 800; margin-top: 4px; line-height: 1.15; }
+    .oc-card .x { font-size: .78rem; color: var(--text-muted); margin-top: 2px; }
+
+    .oc-grade { display: grid; grid-template-columns: 1.4fr 1fr; gap: 16px; margin-bottom: 16px; }
+    .oc-bloco { background: var(--bg-elevated); border: 1px solid var(--border); border-radius: var(--radius);
+                box-shadow: var(--shadow); padding: 16px 18px; }
+    .oc-bloco h3 { font-size: .95rem; margin: 0 0 12px; display: flex; justify-content: space-between; align-items: baseline; }
+    .oc-bloco h3 small { color: var(--text-muted); font-weight: 500; font-size: .78rem; }
+
+    .oc-barras { display: flex; align-items: end; gap: 3px; height: 150px; padding-top: 14px; }
+    .oc-barras .b { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: end; height: 100%; min-width: 0; }
+    .oc-barras .b span { width: 100%; max-width: 34px; background: var(--accent); border-radius: 4px 4px 0 0; min-height: 2px; position: relative; }
+    .oc-barras .b span.zero { background: var(--border); }
+    .oc-barras .b em { font-style: normal; font-size: .65rem; color: var(--text-muted); margin-top: 4px; white-space: nowrap; }
+    .oc-barras .b b { font-size: .68rem; margin-bottom: 2px; }
+
+    .oc-tipo { display: grid; grid-template-columns: 1fr 70px; gap: 4px 10px; align-items: center; margin-bottom: 10px; }
+    .oc-tipo .nome { font-size: .86rem; font-weight: 600; }
+    .oc-tipo .nome small { display: block; font-weight: 400; color: var(--text-muted); font-size: .74rem; }
+    .oc-tipo .qtd { text-align: right; font-weight: 800; }
+    .oc-tipo .trilho { grid-column: 1 / -1; height: 7px; background: var(--border); border-radius: 99px; overflow: hidden; }
+    .oc-tipo .trilho div { height: 100%; border-radius: 99px; }
+
+    .oc-chip { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: .74rem; font-weight: 700; color: #fff; white-space: nowrap; }
+    .oc-num { text-align: center; font-variant-numeric: tabular-nums; }
+    .oc-num.zero { color: var(--border); }
+    .oc-aberta { color: var(--red); font-weight: 700; }
+    .oc-vazio { text-align: center; padding: 40px 20px; color: var(--text-muted); }
+    .oc-vazio i { font-size: 2rem; display: block; margin-bottom: 8px; color: var(--green); }
+
+    @media (max-width: 1100px) { .oc-cards { grid-template-columns: repeat(2, 1fr); } .oc-grade { grid-template-columns: 1fr; } }
+    @media print {
+        .sidebar, .topbar, .rel-abas, .oc-filtros, .btn-lex { display: none !important; }
+        .table-scroll { max-height: none !important; overflow: visible !important; }
+        body, .page-body { background: #fff !important; color: #000 !important; }
+        .oc-bloco, .oc-card, .table-card { box-shadow: none !important; break-inside: avoid; }
+    }
+</style>
+
+<div class="page-header">
+    <div>
+        <h2>Relatórios</h2>
+        <p>Ocorrências: erros que as impressoras mostram no visor</p>
+    </div>
+</div>
+
+<div class="rel-abas">
+    <a href="/relatorios"><i class="bi bi-file-earmark-text"></i> Páginas</a>
+    <a href="/relatorios/ocorrencias" class="ativa"><i class="bi bi-exclamation-triangle"></i> Ocorrências</a>
+</div>
+
+<form method="GET" class="settings-card oc-filtros" id="formFiltros">
+    <div>
+        <label>Período</label>
+        <select name="periodo" id="selPeriodo">
+            {% for valor, nome in periodos %}
+            <option value="{{ valor }}" {% if filtros.periodo == valor %}selected{% endif %}>{{ nome }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    <div class="datas" {% if filtros.periodo != "personalizado" %}hidden{% endif %}>
+        <label>De</label>
+        <input type="date" name="de" value="{{ filtros.de or dados.inicio.strftime('%Y-%m-%d') }}">
+    </div>
+    <div class="datas" {% if filtros.periodo != "personalizado" %}hidden{% endif %}>
+        <label>Até</label>
+        <input type="date" name="ate" value="{{ filtros.ate or dados.fim.strftime('%Y-%m-%d') }}">
+    </div>
+    <div>
+        <label>Impressora</label>
+        <select name="impressora">
+            <option value="">Todas</option>
+            {% for id, nome in dados.opcoes.impressoras %}
+            <option value="{{ id }}" {% if filtros.impressora_id == id %}selected{% endif %}>{{ nome }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    <div>
+        <label>Setor</label>
+        <select name="setor">
+            <option value="">Todos</option>
+            {% for s in dados.opcoes.setores %}
+            <option value="{{ s }}" {% if filtros.setor == s %}selected{% endif %}>{{ s }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    <div>
+        <label>Problema</label>
+        <select name="tipo">
+            <option value="">Todos</option>
+            {% for t in dados.opcoes.tipos %}
+            <option value="{{ t }}" {% if filtros.tipo == t %}selected{% endif %}>{{ t }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    <div class="acoes">
+        <button type="submit" class="btn-lex btn-primary-lex"><i class="bi bi-funnel"></i> Filtrar</button>
+        <a class="btn-lex" href="{{ link(formato='csv') }}"><i class="bi bi-filetype-csv"></i> Excel (CSV)</a>
+        <button type="button" class="btn-lex" onclick="window.print()"><i class="bi bi-file-earmark-pdf"></i> PDF</button>
+    </div>
+</form>
+
+<div class="oc-cards">
+    <div class="oc-card">
+        <div class="r">Ocorrências</div>
+        <div class="v">{{ dados.resumo.total }}</div>
+        <div class="x">{{ dados.rotulo }}</div>
+    </div>
+    <div class="oc-card">
+        <div class="r">Impressoras afetadas</div>
+        <div class="v">{{ dados.resumo.impressoras }}</div>
+        <div class="x">com pelo menos 1 ocorrência</div>
+    </div>
+    <div class="oc-card">
+        <div class="r">Problema mais comum</div>
+        <div class="v" style="font-size:1.15rem; padding-top:6px;">{{ dados.resumo.mais_comum or "—" }}</div>
+        <div class="x">{% if dados.tipos %}{{ dados.tipos[0].total }} vez(es){% else %}&nbsp;{% endif %}</div>
+    </div>
+    <div class="oc-card">
+        <div class="r">Tempo parado</div>
+        <div class="v">{{ dados.resumo.parado }}</div>
+        <div class="x">somando ocorrências críticas</div>
+    </div>
+    <div class="oc-card">
+        <div class="r">Em aberto agora</div>
+        <div class="v" style="color: {{ 'var(--red)' if dados.resumo.abertas else 'var(--green)' }}">{{ dados.resumo.abertas }}</div>
+        <div class="x">ainda acontecendo</div>
+    </div>
+</div>
+
+{% if not dados.lista %}
+<div class="oc-bloco oc-vazio">
+    <i class="bi bi-check-circle"></i>
+    Nenhuma ocorrência {{ dados.rotulo | lower }}{% if filtros.impressora_id or filtros.setor or filtros.tipo %} com esses filtros{% endif %}.
+    <div style="font-size:.8rem; margin-top:6px;">
+        {% if desde %}Histórico gravado desde {{ desde[8:10] }}/{{ desde[5:7]}}/{{ desde[:4] }} às {{ desde[11:16] }}.
+        {% else %}O histórico começa a ser gravado agora: cada erro novo no visor entra aqui.{% endif %}
+    </div>
+</div>
+{% else %}
+
+<div class="oc-grade">
+    <div class="oc-bloco">
+        <h3>Ocorrências por dia <small>{{ dados.inicio.strftime('%d/%m') }} a {{ dados.fim.strftime('%d/%m') }}</small></h3>
+        <div class="oc-barras">
+            {% for d in dados.serie %}
+            <div class="b" title="{{ d.dia }}: {{ d.total }} ocorrência(s)">
+                {% if d.total %}<b>{{ d.total }}</b>{% endif %}
+                <span class="{{ 'zero' if not d.total }}" style="height: {{ (d.total / maior_dia * 100) if maior_dia else 0 }}%"></span>
+                {% if dados.serie | length <= 16 or loop.index0 % ((dados.serie | length) // 12 + 1) == 0 %}<em>{{ d.dia }}</em>{% endif %}
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <div class="oc-bloco">
+        <h3>O que mais acontece <small>por tipo de problema</small></h3>
+        {% for t in dados.tipos %}
+        <div class="oc-tipo">
+            <div class="nome">{{ t.tipo }}
+                <small>mais em {{ t.mais_afetada[0] }} ({{ t.mais_afetada[1] }}x) · dura em média {{ t.media }}</small></div>
+            <div class="qtd">{{ t.total }}</div>
+            <div class="trilho"><div style="width: {{ t.total / dados.tipos[0].total * 100 }}%; background: {{ cores.get(t.tipo, '#7f8c8d') }}"></div></div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+
+<div class="table-card">
+    <div class="table-toolbar">
+        <span class="settings-row-label">Por equipamento — quem tem mais ocorrências</span>
+    </div>
+    <div class="table-scroll" style="max-height:520px;">
+        <table class="lex-table">
+            <thead>
+                <tr>
+                    <th>Impressora</th>
+                    <th>Setor</th>
+                    <th class="oc-num">Total</th>
+                    {% for c in dados.colunas %}<th class="oc-num" style="font-size:.72rem;">{{ c }}</th>{% endfor %}
+                    <th>Problema principal</th>
+                    <th>Tempo com problema</th>
+                    <th>Última</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for p in dados.ranking %}
+                <tr>
+                    <td><strong><a href="{{ link(impressora=p.id) }}" style="color:inherit;" title="ver só esta impressora">{{ p.impressora }}</a></strong>
+                        {% if p.aberta %}<span class="oc-aberta" title="tem ocorrência em aberto">●</span>{% endif %}
+                        <div class="settings-row-desc" style="font-size:.75rem;">{{ p.modelo or "" }}</div></td>
+                    <td>{{ p.setor }}</td>
+                    <td class="oc-num"><strong>{{ p.total }}</strong></td>
+                    {% for c in dados.colunas %}
+                    {% set n = p.tipos.get(c, 0) %}
+                    <td class="oc-num {{ 'zero' if not n }}">{{ n or "·" }}</td>
+                    {% endfor %}
+                    <td><span class="oc-chip" style="background: {{ cores.get(p.principal[0], '#7f8c8d') }}">{{ p.principal[0] }}</span></td>
+                    <td>{{ p.duracao }}</td>
+                    <td>{{ p.ultima[8:10] }}/{{ p.ultima[5:7] }} {{ p.ultima[11:16] }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="table-card" style="margin-top:16px;">
+    <div class="table-toolbar">
+        <span class="settings-row-label">Histórico detalhado ({{ dados.lista | length }})</span>
+    </div>
+    <div class="table-scroll" style="max-height:520px;">
+        <table class="lex-table">
+            <thead>
+                <tr>
+                    <th>Início</th>
+                    <th>Fim</th>
+                    <th>Duração</th>
+                    <th>Impressora</th>
+                    <th>Problema</th>
+                    <th>Texto no visor</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for o in dados.lista %}
+                <tr>
+                    <td>{{ o.inicio[8:10] }}/{{ o.inicio[5:7] }} {{ o.inicio[11:16] }}</td>
+                    <td>{% if o.aberta %}<span class="oc-aberta">em aberto</span>{% else %}{{ o.fim[8:10] }}/{{ o.fim[5:7] }} {{ o.fim[11:16] }}{% endif %}</td>
+                    <td>{{ o.duracao_total }}</td>
+                    <td><strong>{{ o.impressora }}</strong><div class="settings-row-desc" style="font-size:.75rem;">{{ o.setor }}</div></td>
+                    <td><span class="oc-chip" style="background: {{ cores.get(o.tipo, '#7f8c8d') }}">{{ o.tipo }}</span></td>
+                    <td>{{ o.descricao }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<p class="settings-row-desc" style="margin-top:12px; font-size:.78rem;">
+    Erros lidos do visor por SNMP a cada minuto (impressoras sem SNMP não entram; impressora desligada ou fora da rede também não conta como ocorrência).
+    {% if desde %}Histórico desde {{ desde[8:10] }}/{{ desde[5:7]}}/{{ desde[:4] }}.{% endif %}
+    "Tempo com problema" conta só a parte dentro do período escolhido.
+</p>
+{% endif %}
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+// "Personalizado" mostra as datas; os outros filtram na hora
+document.getElementById("selPeriodo").addEventListener("change", (e) => {
+    const personalizado = e.target.value === "personalizado";
+    document.querySelectorAll("#formFiltros .datas").forEach((el) => el.hidden = !personalizado);
+    if (!personalizado) document.getElementById("formFiltros").requestSubmit();
+});
+// datas só vão na URL no "Personalizado"; filtros vazios também não
+document.getElementById("formFiltros").addEventListener("submit", () => {
+    document.querySelectorAll("#formFiltros .datas input").forEach((el) => {
+        el.disabled = document.getElementById("selPeriodo").value !== "personalizado";
+    });
+    document.querySelectorAll("#formFiltros select").forEach((el) => { if (!el.value) el.disabled = true; });
+});
+document.querySelectorAll("#formFiltros select:not(#selPeriodo)").forEach((s) =>
+    s.addEventListener("change", () => document.getElementById("formFiltros").requestSubmit()));
+</script>
+{% endblock %}

@@ -1,0 +1,299 @@
+{% extends "base.html" %}
+
+{% block titulo %}Printer Monitor — Consumíveis{% endblock %}
+
+{% block conteudo %}
+
+{% set n_baixo = toners|selectattr('nivel')|list|length %}
+
+<div class="page-header">
+    <div>
+        <h2>Consumíveis</h2>
+        <p>Controle de toner: níveis, previsão de término, trocas e pedido ao fornecedor</p>
+    </div>
+</div>
+
+{% if email_status != "ok" %}
+<div class="settings-card" style="border-left:4px solid #e67e22;">
+    <div class="settings-row-label" style="margin-bottom:4px;"><i class="bi bi-envelope-exclamation"></i> Alertas por e-mail desligados</div>
+    <div class="settings-row-desc">
+        {% if email_status == "sem_config" %}
+            Falta o arquivo <code>config_email.json</code> na pasta do sistema. Copie o <code>config_email.exemplo.json</code>, preencha e rode <code>testar_email.py</code>.
+        {% elif email_status == "desativado" %}
+            O envio está com <code>"ativo": false</code> no <code>config_email.json</code>.
+        {% else %}
+            {{ email_status }}
+        {% endif %}
+        O controle abaixo continua funcionando normalmente.
+    </div>
+</div>
+{% endif %}
+
+<div class="settings-row-desc" style="margin:-6px 0 14px;">
+    <i class="bi bi-broadcast"></i>
+    {% if monitor.ultima_leitura %}
+        Leitura por SNMP: consumíveis a cada 1 hora (última às {{ monitor.ultima_leitura[11:16] }}),
+        contador de páginas a cada 1 minuto. {{ monitor.com_snmp }} impressora(s) respondendo.
+        {% if monitor.sem_snmp %}
+        <span title="{% for n, m in monitor.sem_snmp.items() %}{{ n }}: {{ m }}&#10;{% endfor %}">
+            Sem SNMP ({{ monitor.sem_snmp|length }}): {{ monitor.sem_snmp.keys()|sort|join(", ") }} — essas seguem pela página web, 2x/dia.
+        </span>
+        {% endif %}
+    {% else %}
+        Leitura em tempo real iniciando…
+    {% endif %}
+</div>
+
+<!-- ---------------- CARDS ---------------- -->
+<div class="stats-row">
+
+    <div class="stat-pill">
+        <div class="stat-circle-icon" style="background:rgba(231,76,60,.15); color:#e74c3c;">
+            <i class="bi bi-exclamation-triangle-fill"></i>
+        </div>
+        <div>
+            <div class="stat-pill-value">{{ n_baixo }}</div>
+            <div class="stat-pill-label">Toner baixo (≤ {{ limites.toner_baixo }}%)</div>
+        </div>
+    </div>
+
+    <div class="stat-pill">
+        <div class="stat-circle-icon"><i class="bi bi-cart-fill"></i></div>
+        <div>
+            <div class="stat-pill-value">{{ pedido.values()|sum }}</div>
+            <div class="stat-pill-label">Pedir ao fornecedor</div>
+        </div>
+    </div>
+
+    <div class="stat-pill">
+        <div class="stat-circle-icon" style="background:rgba(46,204,113,.15); color:#2ecc71;">
+            <i class="bi bi-arrow-repeat"></i>
+        </div>
+        <div>
+            <div class="stat-pill-value">{{ trocas_semana }}</div>
+            <div class="stat-pill-label">Trocas (7 dias)</div>
+        </div>
+    </div>
+
+    <div class="stat-pill">
+        <div class="stat-circle-icon" style="background:rgba(74,143,194,.15); color:var(--accent);">
+            <i class="bi bi-calendar3"></i>
+        </div>
+        <div>
+            <div class="stat-pill-value">{{ trocas_mes }}</div>
+            <div class="stat-pill-label">Trocas neste mês</div>
+        </div>
+    </div>
+
+</div>
+
+<!-- ---------------- PEDIDO + TROCAS POR MÊS ---------------- -->
+<div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:16px; margin-bottom:16px;">
+
+    <div class="settings-card" style="margin:0;">
+        <div class="settings-row-label" style="margin-bottom:4px;"><i class="bi bi-cart"></i> Sugestão de pedido</div>
+        <div class="settings-row-desc" style="margin-bottom:10px;">Toner baixo + previsão de acabar em até 3 semanas, por modelo</div>
+        {% if pedido %}
+            {% for modelo, qtd in pedido.items() %}
+            <div style="display:flex; justify-content:space-between; padding:6px 0; border-bottom:1px solid var(--border);">
+                <span>{{ modelo }}</span><strong>{{ qtd }}x</strong>
+            </div>
+            {% endfor %}
+        {% else %}
+            <div class="settings-row-desc">Nenhum toner precisa ser pedido agora.</div>
+        {% endif %}
+    </div>
+
+    <div class="settings-card" style="margin:0;">
+        <div class="settings-row-label" style="margin-bottom:4px;"><i class="bi bi-bar-chart"></i> Trocas por mês</div>
+        <div class="settings-row-desc" style="margin-bottom:10px;">Últimos 6 meses (o controle começa na instalação)</div>
+        {% set maximo = [trocas_meses|map(attribute=1)|max, 1]|max %}
+        <div style="display:flex; align-items:flex-end; gap:10px; height:110px;">
+            {% for mes, qtd in trocas_meses %}
+            <div style="flex:1; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; height:100%;">
+                <strong style="font-size:.85rem;">{{ qtd }}</strong>
+                <div style="width:100%; max-width:36px; height:{{ (qtd / maximo * 70)|round|int }}px; min-height:2px; background:var(--accent); border-radius:4px 4px 0 0;"></div>
+                <span style="font-size:.75rem; color:var(--text-muted, #6b7c85); margin-top:4px;">{{ mes[5:] }}/{{ mes[2:4] }}</span>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+</div>
+
+<!-- ---------------- TONERS ---------------- -->
+<div class="table-card">
+    <div class="table-toolbar">
+        <strong><i class="bi bi-droplet-half"></i> Toner por impressora</strong>
+    </div>
+    <div class="table-scroll">
+        <table class="lex-table">
+            <thead>
+                <tr>
+                    <th>Impressora</th>
+                    <th>Setor</th>
+                    <th>Modelo</th>
+                    <th>Toner</th>
+                    <th>Previsão p/ acabar</th>
+                    <th>Última troca</th>
+                    <th>Última leitura</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for t in toners %}
+                {% set pct = t.pct %}
+                {% if pct is none %}{% set cor = "#6b7c85" %}
+                {% elif t.nivel == "critico" %}{% set cor = "#e74c3c" %}
+                {% elif t.nivel == "baixo" %}{% set cor = "#e67e22" %}
+                {% elif pct <= limites.toner_atencao %}{% set cor = "#f1c40f" %}
+                {% else %}{% set cor = "#2ecc71" %}{% endif %}
+                <tr>
+                    <td><strong>{{ t.nome }}</strong></td>
+                    <td>{{ t.setor }}</td>
+                    <td>{{ t.modelo or "-" }}</td>
+                    <td>
+                        <div class="consumivel-wrap">
+                            <div class="consumivel-bar">
+                                <div class="consumivel-bar-fill" style="width:{{ pct or 0 }}%; background:{{ cor }};"></div>
+                            </div>
+                            <span class="consumivel-pct"{% if t.estimado %} title="Estimado pelas páginas impressas. A impressora informa {{ t.pct_sensor }}% (só mede de 10 em 10%)."{% endif %}>
+                                {% if pct is not none %}{% if t.estimado %}~{% endif %}{{ pct }}%{% else %}-{% endif %}
+                            </span>
+                        </div>
+                        {% if t.nivel == "critico" %}<small style="color:#e74c3c;">Crítico</small>
+                        {% elif t.nivel == "baixo" %}<small style="color:#e67e22;">Baixo</small>{% endif %}
+                    </td>
+                    <td>
+                        {% if t.previsao_dias is not none %}
+                            {% if t.previsao_dias <= 0 %}acabando{% else %}~{{ t.previsao_dias }} dias{% endif %}
+                        {% else %}
+                            <span title="Precisa de alguns dias de histórico de queda do toner pra estimar">-</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {{ t.ultima_troca[:16] if t.ultima_troca else "-" }}
+                        {% if t.trocas_90d %}<br><small>{{ t.trocas_90d }} em 90 dias</small>{% endif %}
+                    </td>
+                    <td>
+                        {{ t.ultima_coleta[:16] if t.ultima_coleta else "-" }}
+                        {% if t.leitura_velha %}<br><small style="color:#e67e22;">desatualizada</small>
+                        {% elif t.fonte == "snmp" %}<br><small style="color:#2ecc71;">SNMP, 1x/hora</small>
+                        {% elif t.fonte == "web" %}<br><small>web, 2x/dia</small>{% endif %}
+                    </td>
+                    <td>
+                        <form method="POST" action="/toner/troca/{{ t.id }}" class="form-inline-lex" data-nome="{{ t.nome }}"
+                              onsubmit="return confirm('Registrar troca de toner em ' + this.dataset.nome + '? Use só se a troca não foi detectada sozinha (ex.: impressora offline).')">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button type="submit" class="btn-lex" title="Registrar troca manualmente" style="white-space:nowrap;">
+                                <i class="bi bi-plus-circle"></i> Troca
+                            </button>
+                        </form>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    <div class="table-footer">
+        <span class="settings-row-desc">
+            "~" = estimado pelas páginas impressas (alguns modelos só informam o toner de 10 em 10%).
+            Trocas são detectadas sozinhas quando o toner sobe 30+ pontos entre uma leitura e outra.
+            Alertas por e-mail: baixo ≤ {{ limites.toner_baixo }}% · crítico ≤ {{ limites.toner_critico }}%.
+        </span>
+    </div>
+</div>
+
+<!-- ---------------- CILINDROS / KITS ---------------- -->
+<div class="table-card" style="margin-top:16px;">
+    <div class="table-toolbar">
+        <strong><i class="bi bi-tools"></i> Cilindros, kits de manutenção e outros</strong>
+    </div>
+    <div class="table-scroll">
+        <table class="lex-table">
+            <thead>
+                <tr>
+                    <th>Impressora</th>
+                    <th>Setor</th>
+                    <th>Modelo</th>
+                    <th>Item</th>
+                    <th>Vida restante</th>
+                    <th>Última leitura</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for nome, setor, modelo, tipo, descricao, pct, atualizado in outros %}
+                {% if pct is none %}{% set cor = "#6b7c85" %}
+                {% elif pct <= limites.toner_critico %}{% set cor = "#e74c3c" %}
+                {% elif pct <= limites.toner_baixo %}{% set cor = "#e67e22" %}
+                {% elif pct <= limites.toner_atencao %}{% set cor = "#f1c40f" %}
+                {% else %}{% set cor = "#2ecc71" %}{% endif %}
+                <tr>
+                    <td><strong>{{ nome }}</strong></td>
+                    <td>{{ setor }}</td>
+                    <td>{{ modelo or "-" }}</td>
+                    <td>{{ descricao or tipo }}</td>
+                    <td>
+                        <div class="consumivel-wrap">
+                            <div class="consumivel-bar">
+                                <div class="consumivel-bar-fill" style="width:{{ pct or 0 }}%; background:{{ cor }};"></div>
+                            </div>
+                            <span class="consumivel-pct">{% if pct is not none %}{{ pct }}%{% else %}<span title="A impressora não informa o percentual deste item">?</span>{% endif %}</span>
+                        </div>
+                    </td>
+                    <td>{{ atualizado[:16] }}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="6" class="settings-row-desc">Nenhum dado ainda. Aparece aqui assim que a leitura por SNMP rodar.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- ---------------- HISTÓRICO DE TROCAS ---------------- -->
+<div class="table-card" style="margin-top:16px;">
+    <div class="table-toolbar">
+        <strong><i class="bi bi-clock-history"></i> Últimas trocas</strong>
+    </div>
+    <div class="table-scroll">
+        <table class="lex-table">
+            <thead>
+                <tr>
+                    <th>Data</th>
+                    <th>Impressora</th>
+                    <th>Setor</th>
+                    <th>Modelo</th>
+                    <th>Toner</th>
+                    <th>Origem</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for id_troca, data, nome, setor, modelo, antes, depois, origem in trocas_recentes %}
+                <tr>
+                    <td>{{ data[:16] }}</td>
+                    <td><strong>{{ nome }}</strong></td>
+                    <td>{{ setor }}</td>
+                    <td>{{ modelo or "-" }}</td>
+                    <td>{% if antes is not none %}{{ antes }}%{% else %}-{% endif %} → {% if depois is not none %}{{ depois }}%{% else %}-{% endif %}</td>
+                    <td>{{ "Automática" if origem == "automatica" else "Manual" }}</td>
+                    <td>
+                        <form method="POST" action="/toner/troca/{{ id_troca }}/excluir" class="form-inline-lex"
+                              onsubmit="return confirm('Remover esta troca do histórico?')">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button type="submit" class="btn-lex btn-icon-only action-delete" title="Remover (lançada por engano)">
+                                <i class="bi bi-trash"></i>
+                            </button>
+                        </form>
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="7" class="settings-row-desc">Nenhuma troca registrada ainda. Elas aparecem aqui conforme forem detectadas nas próximas coletas.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+{% endblock %}
